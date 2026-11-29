@@ -1,50 +1,50 @@
-# J.A.R.V.I.S. XR — Reality Layers
+﻿# J.A.R.V.I.S. â€” Personal Intelligence, Core v2.0
 
-A mixed-reality assistant for passthrough headsets such as the Meta Quest 3 and 3S. You see your real room, and JARVIS floats at your shoulder as a holographic orb, ready to project things onto it:
+A futuristic, voice-driven desktop assistant for Windows. It runs on your own PC and needs **no API keys**.
 
-- **◎ Portals:** cut a hole in your wall or floor and look out into deep space, with a ringed planet and a drifting nebula.
-- **≋ Holo fish:** a school of glowing fish that swims laps around your room.
-- **✎ Light painting:** hold the trigger and draw glowing rainbow trails in mid-air.
-- **● Neon orbs:** swing and release to throw bouncing glow balls across your floor.
-- **◷ Clocks, ☁ live weather, ⧗ timers:** pinned onto your real tables, walls and floor.
-- **✦ Random facts and answers:** ask JARVIS a question and the answer appears as a floating card.
-- **⌖ Room scan:** a sweeping scan wave and a holographic grid over your floor.
-- **Grab** any hologram with the grip button and move it somewhere else. The **eraser** deletes them.
+## Download
 
-Everything runs in the headset's web browser. It needs no install, no API keys and no server.
+Grab **JARVIS-2.0.0-portable.exe** from the [Releases page](https://github.com/BuildRandomStuff/jarvis-xr/releases/latest).
 
-## Put it on GitHub Pages
+## Run it
 
-1. Create a new repository on GitHub, for example `jarvis-xr`.
-2. Upload **everything in this folder**: `index.html`, `style.css`, `icon.png`, `.nojekyll` and the `js` folder. Keep the same structure.
-3. In the repository, go to **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, then click **Save**.
-4. After about a minute your site is live at `https://YOUR-USERNAME.github.io/jarvis-xr/`.
+- **Packaged app:** double-click `JARVIS-2.0.0-portable.exe`. You don't need to install anything.
+- **From source:** install Node.js 18+, then run `npm install` and `npm start` in this folder.
 
-GitHub Pages serves over HTTPS, which WebXR requires.
+## What JARVIS can do
 
-## Use it on your headset
-
-1. Open the **Meta Quest Browser** and go to your GitHub Pages address. Bookmark it.
-2. Tap **ENTER MIXED REALITY** and allow the permissions it asks for.
-3. JARVIS scans your room and greets you. The tool menu floats low on your left.
-
-| Control | Action |
+| Ask himâ€¦ | What happens |
 |---|---|
-| Trigger / pinch | Press menu buttons, place holograms, paint, throw orbs, erase |
-| Grip | Grab a hologram and move it |
-| **A** (or X) | Talk to JARVIS |
-| **B** (or Y) | Hide or show the menu |
+| "Give me my daily briefing" | Time, local weather, top headlines and your saved notes |
+| "What's the weather in London tomorrow?" | Live forecast (Open-Meteo) |
+| "Latest news about space" / "headlines" | Live headlines (Google News); the cards and ticker are clickable |
+| "Who is Ada Lovelace?" / "How tall is the Eiffel Tower?" | Searches the web, reads the pages and answers with sources |
+| "Search for best laptops 2026", then "open the first result" | Web results; opens links in your browser |
+| "Open YouTube" / "Open Spotify" / "Launch notepad" | Opens websites and apps |
+| "Play lo-fi beats" / "Play Daft Punk on Spotify" | Starts a YouTube or Spotify search |
+| "Volume up", "mute", "pause", "next track", "lock the computer" | Media and system control |
+| "Set a timer for 25 minutes" / "Remind me to call mum in 10 minutes" | Countdown on the HUD with a chime and a spoken alert |
+| "Remember that my car is on level 3" / "What do you remember?" | Persistent memory |
+| "Run diagnostics" | Live CPU, memory, uptime and network report |
+| "What's 15% of 240", "convert 10 miles to km", "define serendipity" | Maths, unit conversion, dictionary |
 
-Things you can say or type: *"open a portal"*, *"release the fish"*, *"set a timer for 10 minutes"*, *"what's the weather"*, *"who is Nikola Tesla"*, *"tell me a fact"*, *"throw some orbs"*, *"scan the room"*, *"clear everything"*.
+## Voice
 
-**Voice:** JARVIS speaks with the best British voice the browser offers. Voice input depends on the browser: if your headset's browser doesn't support speech recognition, JARVIS tells you, and every feature still works from the menu.
+- **Speaking:** a British male neural voice ("Ryan", en-GB), with optional holographic processing (EQ, compression and a slight room echo). You can switch to "Thomas", or to the offline Windows voice, in âš™ Settings.
+- **Listening:** click the mic (or press **Space**) and talk. Turn on **Wake word** for hands-free use: say *"Jarvis, â€¦"* at any time. After he replies you have a few seconds to follow up without saying his name again.
+- Speech recognition uses Whisper running **locally** on your PC. The model (~80 MB) downloads once the first time you use the mic.
 
-## Try it on a computer
+## The brain (no ChatGPT)
 
-Open the page in Chrome or Edge to get a desktop preview. Left-click uses the selected tool, right-drag looks around and scroll zooms. You can type to JARVIS in the side panel.
+JARVIS Core is a hybrid engine that runs on this machine:
 
-To test locally, serve the folder over HTTP rather than opening the file directly. For example, run `npx serve .` in this folder and open the address it prints.
+1. **Skill engine:** instant handling of commands, maths, timers, apps, media and memory.
+2. **Research engine:** web search plus page reading and Wikipedia. It picks out the sentences that answer your question and cites its sources.
+3. **Neural core (optional):** if [Ollama](https://ollama.com) is running with a small model, JARVIS uses it to write natural, conversational replies from what he researched. Open âš™ Settings, then **Install fast neural core** to download `llama3.2:3b` (~2 GB). Large models such as `gemma4:26b` work but are very slow on a laptop without a dedicated GPU.
 
-## Privacy
+Nothing is sent to OpenAI or any paid service. Web lookups go to public services (Bing, DuckDuckGo, Wikipedia, Open-Meteo, Google News). The neural voice uses Microsoft's free Edge read-aloud service.
 
-Answers come from public services that need no account: Wikipedia, Open-Meteo for weather, and ipwho.is to estimate your city for the weather. Nothing is stored except your chosen form of address, which stays in your own browser.
+## Shortcuts
+
+**Space**: talk / interrupt Â· **Esc**: stop speaking Â· **Enter**: send Â· **Shift+Enter**: new line
+

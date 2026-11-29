@@ -1,0 +1,35 @@
+{
+  "name": "aurelia-assistant",
+  "version": "2.0.0",
+  "description": "JARVIS — a local, voice-driven desktop assistant with web access. No API keys.",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "postinstall": "node -e \"require('fs').mkdirSync('vendor',{recursive:true});require('fs').copyFileSync('node_modules/@huggingface/transformers/dist/transformers.min.js','vendor/transformers.min.js')\"",
+    "start": "electron .",
+    "server": "node server.js",
+    "package": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.personal.jarvis",
+    "productName": "JARVIS",
+    "files": [
+      "main.js", "preload.js", "server.js", "core/**/*", "index.html", "style.css", "app.js", "hud.js", "stt-worker.js", "icon.png", "vendor/**/*", "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    },
+    "portable": {
+      "artifactName": "JARVIS-${version}-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "msedge-tts": "^2.1.1"
+  }
+}

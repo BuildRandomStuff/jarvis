@@ -3,43 +3,131 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-<title>J.A.R.V.I.S. XR</title>
-<meta name="description" content="A mixed-reality assistant for passthrough headsets: portals, holo fish, light painting and more, projected onto your room." />
-<link rel="icon" href="icon.png" />
+<title>J.A.R.V.I.S.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;800&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-} }
-</script>
 </head>
 <body>
-<div id="overlay">
-  <header>
-    <div class="mark"></div>
-    <div><h1>J.A.R.V.I.S. <span>XR</span></h1><p>REALITY LAYERS · MIXED-REALITY ASSISTANT</p></div>
-    <button id="hide" title="Collapse">▾</button>
-  </header>
-  <div class="body">
-    <button id="enter">CHECKING FOR HEADSET…</button>
-    <p id="support" class="support">Put on your headset and open this page in the Meta Quest Browser.</p>
-    <ul class="feats">
-      <li><b>◎ Portals</b> cut windows into deep space on your walls and floor</li>
-      <li><b>≋ Holo fish</b> swim around your room</li>
-      <li><b>✎ Light paint</b> in mid-air · <b>● Neon orbs</b> to throw and bounce</li>
-      <li><b>◷ Clocks · ☁ Weather · ⧗ Timers</b> pinned to your real surfaces</li>
-      <li><b>◉ JARVIS</b> floats at your shoulder and answers questions</li>
-    </ul>
-    <p class="controls"><b>Trigger / pinch</b>: use tool · <b>Grip</b>: grab & move holograms · <b>A</b>: talk · <b>B</b>: hide menu</p>
-    <form id="chat" autocomplete="off"><input id="chatInput" placeholder="Type to JARVIS — try “open a portal”" /><button>SEND</button></form>
-    <div id="log"></div>
-    <label class="addr">JARVIS CALLS YOU <input id="addr" /></label>
-  </div>
+<canvas id="bg"></canvas>
+<div class="vignette"></div><div class="scan"></div>
+
+<!-- ───────── boot sequence ───────── -->
+<div id="boot">
+  <div class="boot-ring"><i></i><i></i><i></i></div>
+  <div class="boot-title">J.A.R.V.I.S.</div>
+  <div class="boot-sub">JUST A RATHER VERY INTELLIGENT SYSTEM</div>
+  <pre id="bootlog"></pre>
+  <button id="bootGo" class="boot-go" hidden>◈ INITIALISE</button>
 </div>
-<script type="module" src="js/main.js"></script>
+
+<div id="app">
+  <!-- ───────── title bar ───────── -->
+  <header class="titlebar">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" class="brand-mark"><circle cx="20" cy="20" r="17" /><circle cx="20" cy="20" r="11" /><path d="M20 3v6M20 31v6M3 20h6M31 20h6" /><polygon points="20,14 25.2,17 25.2,23 20,26 14.8,23 14.8,17" /></svg>
+      <div><b>J.A.R.V.I.S.</b><small>PERSONAL INTELLIGENCE · CORE v2.0</small></div>
+    </div>
+    <div class="chips">
+      <span class="chip" id="chipCore"><i></i>CORE <b id="coreName">AUTONOMOUS</b></span>
+      <span class="chip" id="chipNet"><i></i>UPLINK <b id="netState">—</b></span>
+      <span class="chip" id="chipEars"><i></i>AUDIO IN <b id="earsState">STANDBY</b></span>
+      <span class="chip" id="chipVoice"><i></i>VOICE <b>EN-GB</b></span>
+    </div>
+    <div class="clock"><b id="clock">00:00:00</b><small id="date">—</small></div>
+    <div class="winctl">
+      <button id="btnSettings" title="Settings">⚙</button>
+      <button id="winMin" title="Minimise">—</button>
+      <button id="winMax" title="Maximise">▢</button>
+      <button id="winClose" class="x" title="Close">✕</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- ───────── left column ───────── -->
+    <aside class="col left">
+      <section class="panel">
+        <h3><span>01</span>SYSTEM DIAGNOSTICS</h3>
+        <div class="gauges">
+          <div class="gauge" id="gCpu"><svg viewBox="0 0 120 120"><circle class="g-track" cx="60" cy="60" r="50"/><circle class="g-fill" cx="60" cy="60" r="50"/><circle class="g-tick" cx="60" cy="60" r="42"/></svg><div><b>0</b><small>CPU %</small></div></div>
+          <div class="gauge" id="gMem"><svg viewBox="0 0 120 120"><circle class="g-track" cx="60" cy="60" r="50"/><circle class="g-fill" cx="60" cy="60" r="50"/><circle class="g-tick" cx="60" cy="60" r="42"/></svg><div><b>0</b><small>MEMORY %</small></div></div>
+        </div>
+        <dl class="stats">
+          <div><dt>PROCESSOR</dt><dd id="sCpu">—</dd></div>
+          <div><dt>MEMORY</dt><dd id="sMem">—</dd></div>
+          <div><dt>UPTIME</dt><dd id="sUp">—</dd></div>
+          <div><dt>HOST</dt><dd id="sHost">—</dd></div>
+        </dl>
+        <canvas id="spark" height="46"></canvas>
+      </section>
+
+      <section class="panel protocols">
+        <h3><span>02</span>PROTOCOLS</h3>
+        <div class="proto">
+          <button data-ask="Give me my daily briefing">◈ DAILY BRIEFING</button>
+          <button data-ask="Run system diagnostics">◈ DIAGNOSTICS</button>
+          <button data-ask="What are today's top headlines?">◈ HEADLINES</button>
+          <button data-ask="Set a timer for 25 minutes">◈ FOCUS · 25 MIN</button>
+          <button data-ask="Latest news about technology">◈ TECH WATCH</button>
+          <button data-ask="Tell me a joke">◈ MORALE</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ───────── centre ───────── -->
+    <section class="col centre">
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <canvas id="core"></canvas>
+      <div class="core-label"><b id="stateText">STANDBY</b><small id="stateSub">ALL SYSTEMS NOMINAL</small></div>
+      <div id="timers" class="timers"></div>
+      <div class="subtitle" id="subtitle"></div>
+      <div class="controls">
+        <button id="btnWake" class="pill" title="Hands-free: say “Jarvis …”"><i></i>WAKE WORD <b>OFF</b></button>
+        <button id="btnMic" class="mic" title="Tap to speak (Space)"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+        <button id="btnMute" class="pill" title="Voice output"><i></i>VOICE <b>ON</b></button>
+      </div>
+    </section>
+
+    <!-- ───────── chat ───────── -->
+    <aside class="col right">
+      <section class="panel comms">
+        <h3><span>03</span>COMMS LINK <em id="msgCount">0</em></h3>
+        <div id="log" class="log"></div>
+        <form id="composer" class="composer" autocomplete="off">
+          <span class="prompt">›</span>
+          <textarea id="input" rows="1" placeholder="Speak or type a command…" spellcheck="false"></textarea>
+          <button type="submit" id="send" title="Send">SEND ▸</button>
+        </form>
+        <div class="hints"><span data-ask="What can you do?">capabilities</span><span data-ask="Search for the latest SpaceX launch">search</span><span data-ask="Open YouTube">open youtube</span><span data-ask="Remind me to stretch in 30 minutes">remind me</span></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="ticker"><b>◉ LIVE FEED</b><div class="ticker-track"><div id="tickerInner">ESTABLISHING NEWS UPLINK…</div></div></footer>
+</div>
+
+<!-- ───────── settings ───────── -->
+<dialog id="settings">
+  <form method="dialog">
+    <h2>SYSTEM CONFIGURATION</h2>
+    <label>FORM OF ADDRESS<input id="setAddress" placeholder="sir" /></label>
+    <label>HOME CITY <small>(blank = detect automatically)</small><input id="setCity" placeholder="e.g. London" /></label>
+    <label>VOICE<select id="setVoice"><option value="en-GB-RyanNeural">Ryan — British male (recommended)</option><option value="en-GB-ThomasNeural">Thomas — British male</option><option value="system">Offline system voice</option></select></label>
+    <label class="row"><input type="checkbox" id="setFilter" /> Holographic voice processing</label>
+    <label>MICROPHONE SENSITIVITY<input type="range" id="setSens" min="2" max="30" /></label>
+    <fieldset>
+      <legend>NEURAL CORE</legend>
+      <p class="note" id="coreNote">Checking for a local language model…</p>
+      <label>MODEL<select id="setModel"><option value="auto">Automatic (fastest suitable)</option><option value="off">Off — skills &amp; research engine only</option></select></label>
+      <button type="button" id="btnPull" class="ghost">⬇ INSTALL FAST NEURAL CORE (llama3.2 · 2 GB)</button>
+      <div class="progress" id="pullBar" hidden><i></i><span></span></div>
+    </fieldset>
+    <div class="actions"><button value="cancel" class="ghost">CLOSE</button><button id="saveSettings" value="save">SAVE</button></div>
+  </form>
+</dialog>
+
+<script src="hud.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
