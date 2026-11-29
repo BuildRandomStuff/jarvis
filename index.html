@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>J.A.R.V.I.S. XR</title>
+<meta name="description" content="A mixed-reality assistant for passthrough headsets: portals, holo fish, light painting and more, projected onto your room." />
+<link rel="icon" href="icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;800&family=Rajdhani:wght@500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="overlay">
+  <header>
+    <div class="mark"></div>
+    <div><h1>J.A.R.V.I.S. <span>XR</span></h1><p>REALITY LAYERS · MIXED-REALITY ASSISTANT</p></div>
+    <button id="hide" title="Collapse">▾</button>
+  </header>
+  <div class="body">
+    <button id="enter">CHECKING FOR HEADSET…</button>
+    <p id="support" class="support">Put on your headset and open this page in the Meta Quest Browser.</p>
+    <ul class="feats">
+      <li><b>◎ Portals</b> cut windows into deep space on your walls and floor</li>
+      <li><b>≋ Holo fish</b> swim around your room</li>
+      <li><b>✎ Light paint</b> in mid-air · <b>● Neon orbs</b> to throw and bounce</li>
+      <li><b>◷ Clocks · ☁ Weather · ⧗ Timers</b> pinned to your real surfaces</li>
+      <li><b>◉ JARVIS</b> floats at your shoulder and answers questions</li>
+    </ul>
+    <p class="controls"><b>Trigger / pinch</b>: use tool · <b>Grip</b>: grab & move holograms · <b>A</b>: talk · <b>B</b>: hide menu</p>
+    <form id="chat" autocomplete="off"><input id="chatInput" placeholder="Type to JARVIS — try “open a portal”" /><button>SEND</button></form>
+    <div id="log"></div>
+    <label class="addr">JARVIS CALLS YOU <input id="addr" /></label>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
