@@ -4,7 +4,7 @@ A futuristic, voice-driven desktop assistant for Windows. It runs on your own PC
 
 ## Download
 
-Grab **JARVIS-2.0.0-portable.exe** from the [Releases page](https://github.com/BuildRandomStuff/jarvis-xr/releases/latest).
+Grab **JARVIS-2.0.0-portable.exe** from the [Releases page](https://github.com/BuildRandomStuff/jarvis/releases/latest).
 
 ## Run it
 
@@ -47,4 +47,5 @@ Nothing is sent to OpenAI or any paid service. Web lookups go to public services
 ## Shortcuts
 
 **Space**: talk / interrupt Â· **Esc**: stop speaking Â· **Enter**: send Â· **Shift+Enter**: new line
+
 
