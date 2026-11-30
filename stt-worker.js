@@ -1,6 +1,8 @@
 // Local speech recognition: OpenAI's open-source Whisper model running on-device
 // through transformers.js (WebAssembly). Audio never leaves this computer.
-import { pipeline, env } from './vendor/transformers.min.js';
+// Bundled copy in the desktop app; on the website (where it isn't uploaded) load it from the CDN.
+const { pipeline, env } = await import('./vendor/transformers.min.js')
+  .catch(() => import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js'));
 
 env.allowLocalModels = false;
 env.useBrowserCache = true;

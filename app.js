@@ -10,6 +10,15 @@ const settings = { address: 'sir', city: '', voice: 'en-GB-RyanNeural', filter: 
 const saveSettings = () => store.set('jarvis-settings', settings);
 let history = [];
 let msgCount = 0;
+// WEB = running as a plain website (e.g. GitHub Pages) without the desktop app's local service.
+let WEB = false;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+async function detectMode() {
+  try { const c = new AbortController(); setTimeout(() => c.abort(), 1500); const r = await fetch('/api/telemetry', { signal: c.signal }); const t = r.ok && await r.json(); if (typeof t?.cpu !== 'number') throw 0; WEB = false; }
+  catch (_) { WEB = !!window.JarvisWeb; }
+  document.body.classList.toggle('web', WEB);
+  return WEB;
+}
 
 // ─── state ──────────────────────────────────────────────────────────────────
 function setState(s, sub) {
@@ -76,7 +85,7 @@ async function speak(text) {
   const token = speakToken;
   setState('speaking');
   if (ac.state === 'suspended') await ac.resume().catch(() => {});
-  if (settings.voice !== 'system') {
+  if (settings.voice !== 'system' && !WEB) {
     try {
       const r = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: line, voice: settings.voice }) });
       if (!r.ok) throw new Error((await r.json()).error);
@@ -91,14 +100,31 @@ async function speak(text) {
   }
   systemSpeak(line, token);
 }
+// Browsers' own voices. Edge offers Microsoft's natural "Ryan" voice; Chrome has "Google UK English Male".
+function britishVoice() {
+  const vs = speechSynthesis.getVoices(), gb = v => /en[-_]GB/i.test(v.lang);
+  return vs.find(v => gb(v) && /ryan/i.test(v.name) && /natural|online/i.test(v.name)) || vs.find(v => gb(v) && /natural|online/i.test(v.name) && /thomas|alfie|elliot|ethan|noah|oliver/i.test(v.name))
+    || vs.find(v => /uk english male/i.test(v.name)) || vs.find(v => gb(v) && /george|ryan|thomas|daniel|oliver|arthur|male/i.test(v.name))
+    || vs.find(v => gb(v) && !/hazel|susan|libby|sonia|maisie|female|kate|serena|martha|fiona|uk english female/i.test(v.name)) || vs.find(v => /david|mark|guy/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang));
+}
+// Speech synthesis has no audio stream, so the core is driven by a simulated level that pulses on each word.
+let pulse = 0;
+const fakeAnalyser = { getByteFrequencyData(a) { pulse *= .9; for (let i = 0; i < a.length; i++) a[i] = Math.max(0, (90 + pulse * 140) * (1 - i / 70) + (Math.random() - .5) * 60); } };
 function systemSpeak(line, token) {
   if (!('speechSynthesis' in window)) return afterSpeech();
-  const u = new SpeechSynthesisUtterance(line), vs = speechSynthesis.getVoices();
-  u.voice = vs.find(v => /en-GB/i.test(v.lang) && /george|ryan|thomas|male|daniel|oliver/i.test(v.name)) || vs.find(v => /en-GB/i.test(v.lang) && !/hazel|susan|libby|sonia|female/i.test(v.name)) || vs.find(v => /david|mark|guy/i.test(v.name)) || vs.find(v => /^en/i.test(v.lang));
-  u.rate = .96; u.pitch = .82;
-  u.onend = () => { if (token === speakToken) { $('#subtitle').textContent = ''; afterSpeech(); } };
-  $('#subtitle').textContent = line.length > 200 ? line.slice(0, 200) + '…' : line;
-  speechSynthesis.speak(u);
+  const go = () => {
+    const u = new SpeechSynthesisUtterance(line), v = britishVoice();
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB';
+    const natural = v && /natural|online/i.test(v.name);
+    u.rate = natural ? 1 : .96; u.pitch = natural ? 1 : .82;
+    u.onboundary = () => { pulse = 1; };
+    u.onend = u.onerror = () => { if (token === speakToken) { $('#subtitle').textContent = ''; HUD.analyser = null; afterSpeech(); } };
+    HUD.analyser = fakeAnalyser;
+    $('#subtitle').textContent = line.length > 200 ? line.slice(0, 200) + '…' : line;
+    speechSynthesis.speak(u);
+  };
+  if (speechSynthesis.getVoices().length) go();
+  else { let done = false; const once = () => { if (!done) { done = true; go(); } }; speechSynthesis.addEventListener('voiceschanged', once, { once: true }); setTimeout(once, 1200); }
 }
 function afterSpeech() {
   setState('idle');
@@ -183,9 +209,35 @@ async function processRec() {
     setState('idle'); ask(text, { voice: true });
   } catch (e) { setState('idle'); addMsg('err', `Audio input fault: ${e.message}`); }
 }
+// Website mode: the browser's own speech recognition (Chrome / Edge) — fast, no model download.
+let rec = null, recWanted = false;
+function nativeListen(continuous) {
+  if (rec) { recWanted = false; rec.stop(); return; }
+  recWanted = continuous;
+  rec = new SR(); rec.lang = 'en-GB'; rec.interimResults = true; rec.continuous = continuous;
+  rec.onstart = () => { if (!continuous) setState('listening', 'GO AHEAD'); chip('#chipEars', 'live', continuous ? 'WAKE WORD' : 'LISTENING'); };
+  rec.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], said = r[0].transcript.trim();
+      if (!r.isFinal) { if (!continuous || HUD.state === 'listening') $('#subtitle').textContent = said; continue; }
+      $('#subtitle').textContent = '';
+      if (!said) continue;
+      if (continuous && Date.now() > followUntil) {
+        const m = said.match(/\b(?:jarv\w*|jerv\w*|javis|jarbis|garvis)\b[,.!?]?\s*(.*)$/i);
+        if (!m) continue;
+        if (!m[1].trim()) { followUntil = Date.now() + 8000; speak(pick([`Yes, ${settings.address}?`, 'Listening.', 'At your service.'])); continue; }
+        ask(m[1].trim(), { voice: true });
+      } else { if (HUD.state === 'speaking') continue; ask(said, { voice: true }); }
+    }
+  };
+  rec.onerror = e => { if (e.error === 'not-allowed') { recWanted = false; addMsg('err', 'Microphone permission was denied. Allow it in the address bar and try again.'); } else if (!['no-speech', 'aborted'].includes(e.error)) addMsg('err', `Speech input: ${e.error}`); };
+  rec.onend = () => { rec = null; if (HUD.state === 'listening') setState('idle'); if (recWanted && settings.wake) setTimeout(() => settings.wake && !rec && nativeListen(true), 300); else chip('#chipEars', '', 'READY'); };
+  rec.start();
+}
 async function tapMic() {
   if (ac.state === 'suspended') ac.resume();
   if (HUD.state === 'speaking') { stopSpeaking(); }
+  if (WEB && SR) { if (rec && settings.wake) { rec.stop(); } setTimeout(() => nativeListen(false), rec ? 350 : 0); return; }
   try {
     ears().catch(e => addMsg('err', `Speech engine: ${e.message}`));
     await openMic();
@@ -206,7 +258,7 @@ function addMsg(kind, text) {
   $('#msgCount').textContent = String(++msgCount).padStart(3, '0');
   return el;
 }
-function openLink(url) { fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => window.open(url, '_blank')); }
+function openLink(url) { if (WEB) return window.open(url, '_blank', 'noopener'); fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) }).catch(() => window.open(url, '_blank')); }
 function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (_) { return u; } }
 function renderExtras(el, d) {
   if (d.cards) for (const c of d.cards) {
@@ -242,23 +294,27 @@ async function ask(text, opts = {}) {
   setState('thinking');
   const t0 = performance.now();
   let lastStep = null, final = null, streamed = '';
+  const onEvent = ev => {
+    if (ev.type === 'status') { lastStep?.classList.remove('run'); lastStep = document.createElement('div'); lastStep.className = 'step run'; lastStep.textContent = ev.text; steps.append(lastStep); $('#stateSub').textContent = ev.text.toUpperCase().slice(0, 60); }
+    else if (ev.type === 'token') { streamed += ev.text; body.textContent = streamed; }
+    else if (ev.type === 'done') final = ev;
+    else if (ev.type === 'error') throw new Error(ev.text);
+    $('#log').scrollTop = 1e9;
+  };
   try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, context: { address: settings.address, homeCity: settings.city, model: settings.model, history } }) });
-    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-    for (;;) {
-      const { value, done } = await reader.read(); if (done) break;
-      buf += dec.decode(value, { stream: true }); let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 1); if (!line.trim()) continue;
-        const ev = JSON.parse(line);
-        if (ev.type === 'status') { lastStep?.classList.remove('run'); lastStep = document.createElement('div'); lastStep.className = 'step run'; lastStep.textContent = ev.text; steps.append(lastStep); $('#stateSub').textContent = ev.text.toUpperCase().slice(0, 60); }
-        else if (ev.type === 'token') { streamed += ev.text; body.textContent = streamed; }
-        else if (ev.type === 'done') final = ev;
-        else if (ev.type === 'error') throw new Error(ev.text);
-        $('#log').scrollTop = 1e9;
+    const context = { address: settings.address, homeCity: settings.city, model: settings.model, history };
+    if (WEB) final = await JarvisWeb.handle(text, context, onEvent);
+    else {
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, context }) });
+      const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read(); if (done) break;
+        buf += dec.decode(value, { stream: true }); let i;
+        while ((i = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line.trim()) onEvent(JSON.parse(line)); }
       }
     }
     lastStep?.classList.remove('run');
+    if (final?.open) window.open(final.open, '_blank', 'noopener');
     if (!final) throw new Error('No response from core.');
     body.classList.remove('typing');
     body.textContent = final.text;
@@ -307,7 +363,25 @@ setInterval(tickTimers, 500);
 const cpuHist = [];
 function gauge(sel, v) { const g = $(sel); g.querySelector('.g-fill').style.strokeDashoffset = 314.16 * (1 - v / 100); g.querySelector('b').textContent = v; g.classList.toggle('hot', v > 85); }
 function fmtUp(s) { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `${d ? d + 'D ' : ''}${String(h).padStart(2, '0')}H ${String(m).padStart(2, '0')}M`; }
+// Website mode: real browser-side readings (battery, frame rate, threads, device memory, connection).
+let fps = 60, fpsFrames = 0, fpsAt = performance.now(), battery = null;
+(function fpsLoop(now) { fpsFrames++; if (now - fpsAt >= 1000) { fps = Math.round(fpsFrames * 1000 / (now - fpsAt)); fpsFrames = 0; fpsAt = now; } requestAnimationFrame(fpsLoop); })(performance.now());
+navigator.getBattery?.().then(b => { battery = b; }).catch(() => {});
+const sessionStart = Date.now();
+function webTelemetry() {
+  const bat = battery ? Math.round(battery.level * 100) : 100, fp = Math.min(100, Math.round(fps / 60 * 100));
+  gauge('#gCpu', bat); gauge('#gMem', fp);
+  $('#gCpu small').textContent = battery ? (battery.charging ? 'BATTERY ⚡' : 'BATTERY %') : 'POWER %'; $('#gMem small').textContent = 'RENDER %';
+  $('#gCpu').classList.toggle('hot', !!battery && bat < 20 && !battery.charging); $('#gMem').classList.remove('hot');
+  const c = navigator.connection;
+  $('#sCpu').textContent = `${navigator.hardwareConcurrency || '—'} THREADS`;
+  $('#sMem').textContent = navigator.deviceMemory ? `${navigator.deviceMemory}+ GB` : `${fps} FPS`;
+  $('#sUp').textContent = fmtUp((Date.now() - sessionStart) / 1000); $('#sHost').textContent = c?.effectiveType ? `WEB · ${c.effectiveType.toUpperCase()}` : 'WEB CLIENT';
+  chip('#chipNet', navigator.onLine ? '' : 'warn', navigator.onLine ? 'ONLINE' : 'OFFLINE');
+  cpuHist.push(fp); if (cpuHist.length > 48) cpuHist.shift(); HUD.spark($('#spark'), cpuHist);
+}
 async function telemetry() {
+  if (WEB) return webTelemetry();
   try {
     const t = await (await fetch('/api/telemetry')).json();
     gauge('#gCpu', t.cpu); gauge('#gMem', t.mem);
@@ -322,8 +396,8 @@ function chip(sel, cls, text) { const c = $(sel); c.className = 'chip' + (cls ? 
 let lastWeather = null;
 async function loadWeather() {
   try {
-    const w = await (await fetch('/api/weather?place=' + encodeURIComponent(settings.city))).json();
-    if (w.error) throw new Error(w.error);
+    const w = WEB ? await JarvisWeb.weather(settings.city) : await (await fetch('/api/weather?place=' + encodeURIComponent(settings.city))).json();
+    if (!w || w.error || w.temp == null) throw new Error(w?.error || 'no data');
     lastWeather = w;
     if (!$('#wxTemp')) return;
     $('#wxTemp').textContent = w.temp; $('#wxUnit').textContent = w.unit; $('#wxPlace').textContent = w.place.toUpperCase();
@@ -333,13 +407,14 @@ async function loadWeather() {
 }
 async function loadNews() {
   try {
-    const items = await (await fetch('/api/news')).json(); if (!Array.isArray(items) || !items.length) return;
+    const items = WEB ? await JarvisWeb.news() : await (await fetch('/api/news')).json(); if (!Array.isArray(items) || !items.length) return;
     const inner = $('#tickerInner'); inner.innerHTML = '';
     items.forEach(it => { const s = document.createElement('span'); s.innerHTML = `<em>${esc((it.source || 'WIRE').toUpperCase())}</em>${esc(it.title)}`; s.onclick = () => openLink(it.url); inner.append(s); });
   } catch (_) {}
 }
 let brain = null;
 async function loadBrain(refresh) {
+  if (WEB) { brain = null; HUD.core = 'WEB'; chip('#chipCore', '', 'WEB CORE'); return null; }
   try {
     brain = await (await fetch(`/api/brain?model=${encodeURIComponent(settings.model)}${refresh ? '&refresh' : ''}`)).json();
     HUD.core = brain.active ? brain.active.split(':')[0].toUpperCase() : 'AUTONOMOUS';
@@ -356,6 +431,7 @@ function fillSettings() {
   (brain?.list || []).forEach(m => { const o = new Option(`${m.name} · ${(m.size / 1e9).toFixed(1)} GB${m.size > 6e9 ? ' (slow on most laptops)' : ''}`, m.name); o.className = 'm'; sel.add(o); });
   sel.value = settings.model; if (sel.value !== settings.model) sel.value = 'auto';
   const n = $('#coreNote');
+  if (WEB) { n.innerHTML = 'You’re using the <b>website version</b>. It answers from Wikipedia, weather and dictionary services right in your browser and speaks with your browser’s best British voice (Microsoft Edge has the natural “Ryan” voice). For the local AI model, PC control and full web search, download the desktop app from the GitHub Releases page.'; return; }
   if (!brain?.online) n.innerHTML = 'Ollama isn’t running, so JARVIS uses his built-in <b>skills &amp; research engine</b>. Install Ollama from ollama.com to unlock the neural core.';
   else if (brain.active) n.innerHTML = `Neural core online: <b>${esc(brain.active)}</b>, running privately on this PC. JARVIS researches the web, then this model writes the reply.`;
   else n.innerHTML = 'Ollama is running, but no model small enough to converse quickly is installed. JARVIS is using his built-in <b>skills &amp; research engine</b>. Install the fast core below for natural conversation.';
@@ -389,6 +465,7 @@ function syncPills() {
 }
 $('#btnWake').onclick = async () => {
   settings.wake = !settings.wake; saveSettings(); syncPills(); setState(HUD.state);
+  if (WEB && SR) { if (settings.wake) { if (!rec) nativeListen(true); } else if (rec) { recWanted = false; rec.stop(); } return; }
   if (settings.wake) { try { await openMic(); ears().catch(e => addMsg('err', `Speech engine: ${e.message}`)); chip('#chipEars', 'live', earsReady ? 'WAKE WORD' : 'CALIBRATING'); ears().then(() => settings.wake && chip('#chipEars', 'live', 'WAKE WORD')).catch(() => {}); } catch (e) { addMsg('err', `Microphone unavailable: ${e.message}`); settings.wake = false; syncPills(); } }
   else { if (recording && !manual) stopRec(); chip('#chipEars', '', 'READY'); }
 };
@@ -417,11 +494,14 @@ async function boot() {
   };
   setState('idle'); syncPills();
   const anim = setInterval(() => { HUD.boot = Math.min(1, HUD.boot + .02); }, 30);
-  await line('INITIALISING CORE KERNEL', null, 220);
+  await line('INITIALISING CORE KERNEL', async () => (await detectMode()) ? 'WEB MODE' : 'DESKTOP MODE', 220);
   await line('LOADING SKILL MATRIX', null, 140);
-  await line('ESTABLISHING UPLINK', async () => { const r = await fetch('/api/telemetry'); const t = await r.json(); return t.network === 'ONLINE' ? 'SECURE' : ['OFFLINE', 'warn']; });
-  await line('NEURAL CORE', async () => { const b = await loadBrain(true); return b?.active ? b.active.toUpperCase() : ['AUTONOMOUS MODE', b?.online ? 'warn' : 'ok']; });
-  await line('VOICE SYNTHESIS', async () => settings.voice === 'system' ? 'SYSTEM' : 'EN-GB NEURAL');
+  await line('ESTABLISHING UPLINK', async () => {
+    if (WEB) return navigator.onLine ? 'SECURE' : ['OFFLINE', 'warn'];
+    const r = await fetch('/api/telemetry'); const t = await r.json(); return t.network === 'ONLINE' ? 'SECURE' : ['OFFLINE', 'warn'];
+  });
+  await line('NEURAL CORE', async () => { if (WEB) { await loadBrain(); return 'WEB CORE'; } const b = await loadBrain(true); return b?.active ? b.active.toUpperCase() : ['AUTONOMOUS MODE', b?.online ? 'warn' : 'ok']; });
+  await line('VOICE SYNTHESIS', async () => WEB ? 'BROWSER EN-GB' : settings.voice === 'system' ? 'SYSTEM' : 'EN-GB NEURAL');
   await line('ATMOSPHERIC SENSORS', async () => { await loadWeather(); return lastWeather ? 'ONLINE' : ['NO SIGNAL', 'warn']; });
   await line('ALL SYSTEMS', null, 400);
   loadNews(); telemetry(); setInterval(telemetry, 2000); setInterval(loadWeather, 20 * 60000); setInterval(loadNews, 15 * 60000); setInterval(() => loadBrain(), 60000);

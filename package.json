@@ -14,7 +14,7 @@
     "appId": "com.personal.jarvis",
     "productName": "JARVIS",
     "files": [
-      "main.js", "preload.js", "server.js", "core/**/*", "index.html", "style.css", "app.js", "hud.js", "stt-worker.js", "icon.png", "vendor/**/*", "package.json"
+      "main.js", "preload.js", "server.js", "core/**/*", "index.html", "style.css", "app.js", "hud.js", "webcore.js", "stt-worker.js", "icon.png", "vendor/**/*", "package.json"
     ],
     "win": {
       "target": "portable",

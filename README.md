@@ -2,6 +2,10 @@
 
 A futuristic, voice-driven desktop assistant for Windows. It runs on your own PC and needs **no API keys**.
 
+## Use it online
+
+Open **https://buildrandomstuff.github.io/jarvis/** in Chrome or Microsoft Edge (Edge has the best British voice). The website version chats, talks, listens, checks the weather and news, answers questions from Wikipedia, opens websites and sets timers, all inside your browser. Controlling your PC, the local AI model and full web search need the desktop app below.
+
 ## Download
 
 Grab **JARVIS-2.0.0-portable.exe** from the [Releases page](https://github.com/BuildRandomStuff/jarvis/releases/latest).
@@ -47,5 +51,6 @@ Nothing is sent to OpenAI or any paid service. Web lookups go to public services
 ## Shortcuts
 
 **Space**: talk / interrupt Â· **Esc**: stop speaking Â· **Enter**: send Â· **Shift+Enter**: new line
+
 
 

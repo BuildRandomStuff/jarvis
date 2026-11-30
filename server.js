@@ -9,7 +9,7 @@ const actions = require('./core/actions');
 
 const root = __dirname;
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.wasm': 'application/wasm' };
-const PUBLIC = new Set(['/index.html', '/style.css', '/app.js', '/hud.js', '/stt-worker.js', '/vendor/transformers.min.js', '/icon.png']);
+const PUBLIC = new Set(['/index.html', '/style.css', '/app.js', '/hud.js', '/webcore.js', '/stt-worker.js', '/vendor/transformers.min.js', '/icon.png']);
 
 function send(res, status, body, type = 'application/json') {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body);
